@@ -38,6 +38,13 @@ bookingsRouter.post('/:id/cancel', async (request, response) => {
     if (!existing) {
       throw new AppError(404, 'BOOKING_NOT_FOUND', 'Booking not found.');
     }
+    if (existing.userId !== userId) {
+      throw new AppError(
+        403,
+        'BOOKING_FORBIDDEN',
+        'Only the booking owner can cancel this booking.',
+      );
+    }
 
     const cancellation = await transaction.booking.updateMany({
       where: {
