@@ -17,7 +17,15 @@ export const requireAuth: RequestHandler = (request, response, next) => {
   }
 
   try {
-    response.locals.auth = jwt.verify(token, jwtSecret);
+    const auth = jwt.verify(token, jwtSecret);
+    if (
+      typeof auth === 'string' ||
+      typeof auth.sub !== 'string' ||
+      (auth.role !== 'USER' && auth.role !== 'ADMIN')
+    ) {
+      throw new Error('Token identity claims are invalid.');
+    }
+    response.locals.auth = auth;
     next();
   } catch {
     response.status(401).json({
