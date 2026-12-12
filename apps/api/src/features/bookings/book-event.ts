@@ -1,0 +1,48 @@
+import type { RequestHandler } from 'express';
+import type { JwtPayload } from 'jsonwebtoken';
+import { z } from 'zod';
+
+import { prisma } from '../../infrastructure/database.js';
+
+const bookingSchema = z.object({
+  tickets: z.number().int().min(1),
+});
+
+export const bookEvent: RequestHandler = async (request, response) => {
+  const { tickets } = bookingSchema.parse(request.body);
+  const auth = response.locals.auth as JwtPayload;
+  const userId = auth.sub as string;
+  const eventId = request.params.id as string;
+
+  const booking = await prisma.$transaction(async (transaction) => {
+    const event = await transaction.event.findUniqueOrThrow({
+      where: { id: eventId },
+    });
+    const inventoryUpdate = await transaction.event.updateMany({
+      where: {
+        id: eventId,
+        startsAt: { gt: new Date() },
+        seatsAvailable: { gte: tickets },
+      },
+      data: { seatsAvailable: { decrement: tickets } },
+    });
+
+    if (inventoryUpdate.count !== 1) {
+      throw new Error('Event cannot satisfy this booking.');
+    }
+
+    return transaction.booking.create({
+      data: {
+        userId,
+        eventId,
+        tickets,
+        totalPrice: event.ticketPrice.mul(tickets),
+      },
+    });
+  });
+
+  response.status(201).json({
+    ...booking,
+    totalPrice: booking.totalPrice.toFixed(2),
+  });
+};

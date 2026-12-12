@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { prisma } from '../../infrastructure/database.js';
 import { requireAdmin } from '../auth/auth.middleware.js';
+import { bookEvent } from '../bookings/book-event.js';
 
 const priceSchema = z
   .union([z.string(), z.number()])
@@ -44,3 +45,5 @@ eventsRouter.get('/', async (_request, response) => {
     })),
   });
 });
+
+eventsRouter.post('/:id/book', bookEvent);
