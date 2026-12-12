@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 
@@ -20,6 +21,37 @@ const createEventSchema = z.object({
   seatsAvailable: z.number().int().nonnegative(),
 });
 
+const searchEventsSchema = z
+  .object({
+    name: z.string().trim().min(1).optional(),
+    venue: z.string().trim().min(1).optional(),
+    category: z.string().trim().min(1).optional(),
+    dateFrom: z.coerce.date().optional(),
+    dateTo: z.coerce.date().optional(),
+    minPrice: priceSchema.optional(),
+    maxPrice: priceSchema.optional(),
+  })
+  .superRefine((input, context) => {
+    if (input.dateFrom && input.dateTo && input.dateFrom > input.dateTo) {
+      context.addIssue({
+        code: 'custom',
+        message: 'dateFrom must not be after dateTo.',
+        path: ['dateFrom'],
+      });
+    }
+    if (
+      input.minPrice &&
+      input.maxPrice &&
+      new Prisma.Decimal(input.minPrice).gt(input.maxPrice)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'minPrice must not exceed maxPrice.',
+        path: ['minPrice'],
+      });
+    }
+  });
+
 export const eventsRouter = Router();
 
 eventsRouter.post('/', requireAdmin, async (request, response) => {
@@ -29,6 +61,41 @@ eventsRouter.post('/', requireAdmin, async (request, response) => {
   response.status(201).json({
     ...event,
     ticketPrice: event.ticketPrice.toFixed(2),
+  });
+});
+
+eventsRouter.get('/search', async (request, response) => {
+  const filters = searchEventsSchema.parse(request.query);
+  const where: Prisma.EventWhereInput = {
+    startsAt: {
+      gt: new Date(),
+      gte: filters.dateFrom,
+      lte: filters.dateTo,
+    },
+    ticketPrice:
+      filters.minPrice || filters.maxPrice
+        ? { gte: filters.minPrice, lte: filters.maxPrice }
+        : undefined,
+    name: filters.name
+      ? { contains: filters.name, mode: 'insensitive' }
+      : undefined,
+    venue: filters.venue
+      ? { contains: filters.venue, mode: 'insensitive' }
+      : undefined,
+    category: filters.category
+      ? { contains: filters.category, mode: 'insensitive' }
+      : undefined,
+  };
+  const events = await prisma.event.findMany({
+    where,
+    orderBy: { startsAt: 'asc' },
+  });
+
+  response.status(200).json({
+    events: events.map((event) => ({
+      ...event,
+      ticketPrice: event.ticketPrice.toFixed(2),
+    })),
   });
 });
 

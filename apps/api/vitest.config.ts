@@ -7,6 +7,7 @@ export default defineConfig({
     isolate: false,
     pool: 'threads',
     maxWorkers: 1,
+    setupFiles: ['./src/test/database-lifecycle.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
