@@ -23,6 +23,7 @@ const createEventSchema = z.object({
 });
 
 const updateEventSchema = createEventSchema.omit({ seatsAvailable: true });
+const addSeatsSchema = z.object({ seats: z.number().int().positive() });
 
 const searchEventsSchema = z
   .object({
@@ -142,6 +143,19 @@ eventsRouter.delete('/:id', requireAdmin, async (request, response) => {
 
   await prisma.event.delete({ where: { id: eventId } });
   response.status(204).send();
+});
+
+eventsRouter.post('/:id/add-seats', requireAdmin, async (request, response) => {
+  const { seats } = addSeatsSchema.parse(request.body);
+  const event = await prisma.event.update({
+    where: { id: request.params.id as string },
+    data: { seatsAvailable: { increment: seats } },
+  });
+
+  response.status(200).json({
+    ...event,
+    ticketPrice: event.ticketPrice.toFixed(2),
+  });
 });
 
 eventsRouter.post('/:id/book', bookEvent);
