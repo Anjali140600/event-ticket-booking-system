@@ -21,6 +21,8 @@ const createEventSchema = z.object({
   seatsAvailable: z.number().int().nonnegative(),
 });
 
+const updateEventSchema = createEventSchema.omit({ seatsAvailable: true });
+
 const searchEventsSchema = z
   .object({
     name: z.string().trim().min(1).optional(),
@@ -110,6 +112,19 @@ eventsRouter.get('/', async (_request, response) => {
       ...event,
       ticketPrice: event.ticketPrice.toFixed(2),
     })),
+  });
+});
+
+eventsRouter.put('/:id', requireAdmin, async (request, response) => {
+  const input = updateEventSchema.parse(request.body);
+  const event = await prisma.event.update({
+    where: { id: request.params.id as string },
+    data: input,
+  });
+
+  response.status(200).json({
+    ...event,
+    ticketPrice: event.ticketPrice.toFixed(2),
   });
 });
 
