@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
 
@@ -27,6 +28,21 @@ export const errorHandler: ErrorRequestHandler = (
       error: {
         code: error.code,
         message: error.message,
+      },
+    });
+    return;
+  }
+
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002' &&
+    Array.isArray(error.meta?.target) &&
+    error.meta.target.includes('eventCode')
+  ) {
+    response.status(409).json({
+      error: {
+        code: 'EVENT_CODE_ALREADY_EXISTS',
+        message: 'An event with this code already exists.',
       },
     });
     return;
