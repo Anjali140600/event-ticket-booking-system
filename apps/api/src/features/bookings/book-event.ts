@@ -16,9 +16,12 @@ export const bookEvent: RequestHandler = async (request, response) => {
   const eventId = request.params.id as string;
 
   const booking = await prisma.$transaction(async (transaction) => {
-    const event = await transaction.event.findUniqueOrThrow({
+    const event = await transaction.event.findUnique({
       where: { id: eventId },
     });
+    if (!event) {
+      throw new AppError(404, 'EVENT_NOT_FOUND', 'Event not found.');
+    }
     const inventoryUpdate = await transaction.event.updateMany({
       where: {
         id: eventId,
