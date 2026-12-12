@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 
+import { AppError } from '../../errors/app-error.js';
 import { prisma } from '../../infrastructure/database.js';
 import { requireAdmin } from '../auth/auth.middleware.js';
 import { bookEvent } from '../bookings/book-event.js';
@@ -126,6 +127,21 @@ eventsRouter.put('/:id', requireAdmin, async (request, response) => {
     ...event,
     ticketPrice: event.ticketPrice.toFixed(2),
   });
+});
+
+eventsRouter.delete('/:id', requireAdmin, async (request, response) => {
+  const eventId = request.params.id as string;
+  const bookingCount = await prisma.booking.count({ where: { eventId } });
+  if (bookingCount > 0) {
+    throw new AppError(
+      409,
+      'EVENT_HAS_BOOKINGS',
+      'An event with booking history cannot be deleted.',
+    );
+  }
+
+  await prisma.event.delete({ where: { id: eventId } });
+  response.status(204).send();
 });
 
 eventsRouter.post('/:id/book', bookEvent);
