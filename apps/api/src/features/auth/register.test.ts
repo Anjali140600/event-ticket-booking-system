@@ -38,4 +38,25 @@ describe('POST /api/auth/register', () => {
       bcrypt.compare('correct-horse-battery-staple', storedUser.passwordHash),
     ).resolves.toBe(true);
   });
+
+  it('rejects an email that already exists after normalization', async () => {
+    const uniquePart = randomUUID();
+    const email = `duplicate.${uniquePart}@example.com`;
+    const password = 'correct-horse-battery-staple';
+
+    await request(app).post('/api/auth/register').send({ email, password });
+    const response = await request(app).post('/api/auth/register').send({
+      email: `  ${email.toUpperCase()}  `,
+      password,
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      error: {
+        code: 'EMAIL_ALREADY_EXISTS',
+        message: 'An account with this email already exists.',
+      },
+    });
+    await expect(prisma.user.count({ where: { email } })).resolves.toBe(1);
+  });
 });
