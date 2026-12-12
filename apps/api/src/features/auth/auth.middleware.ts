@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import jwt from 'jsonwebtoken';
+import jwt, { type JwtPayload } from 'jsonwebtoken';
 
 export const requireAuth: RequestHandler = (request, response, next) => {
   const authorization = request.header('authorization');
@@ -27,4 +27,19 @@ export const requireAuth: RequestHandler = (request, response, next) => {
       },
     });
   }
+};
+
+export const requireAdmin: RequestHandler = (_request, response, next) => {
+  const auth = response.locals.auth as JwtPayload | undefined;
+  if (auth?.role !== 'ADMIN') {
+    response.status(403).json({
+      error: {
+        code: 'ADMIN_REQUIRED',
+        message: 'Administrator access is required.',
+      },
+    });
+    return;
+  }
+
+  next();
 };
