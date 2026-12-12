@@ -1,6 +1,8 @@
 import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
 
+import { AppError } from './app-error.js';
+
 export const errorHandler: ErrorRequestHandler = (
   error,
   request,
@@ -15,6 +17,16 @@ export const errorHandler: ErrorRequestHandler = (
       error: {
         code: 'VALIDATION_ERROR',
         message: 'The request contains invalid data.',
+      },
+    });
+    return;
+  }
+
+  if (error instanceof AppError) {
+    response.status(error.status).json({
+      error: {
+        code: error.code,
+        message: error.message,
       },
     });
     return;

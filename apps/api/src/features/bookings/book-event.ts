@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import type { JwtPayload } from 'jsonwebtoken';
 import { z } from 'zod';
 
+import { AppError } from '../../errors/app-error.js';
 import { prisma } from '../../infrastructure/database.js';
 
 const bookingSchema = z.object({
@@ -28,7 +29,11 @@ export const bookEvent: RequestHandler = async (request, response) => {
     });
 
     if (inventoryUpdate.count !== 1) {
-      throw new Error('Event cannot satisfy this booking.');
+      throw new AppError(
+        409,
+        'BOOKING_UNAVAILABLE',
+        'The event cannot satisfy this booking.',
+      );
     }
 
     return transaction.booking.create({

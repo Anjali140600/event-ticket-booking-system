@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     fileParallelism: false,
+    isolate: false,
     pool: 'threads',
     maxWorkers: 1,
     coverage: {
