@@ -86,4 +86,18 @@ describe('POST /api/events/:id/book', () => {
       prisma.booking.count({ where: { eventId: event.id } }),
     ).resolves.toBe(1);
   });
+
+  it('returns not found without creating a booking for an unknown event', async () => {
+    const { token, userId } = await loginAsUser();
+    const unknownEventId = randomUUID();
+
+    const response = await request(app)
+      .post(`/api/events/${unknownEventId}/book`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ tickets: 1 });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
+    await expect(prisma.booking.count({ where: { userId } })).resolves.toBe(0);
+  });
 });
