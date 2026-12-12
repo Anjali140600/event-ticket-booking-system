@@ -100,4 +100,83 @@ describe('POST /api/events/:id/book', () => {
     expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
     await expect(prisma.booking.count({ where: { userId } })).resolves.toBe(0);
   });
+
+  it.each([0, -1, 1.5])('rejects an invalid ticket count of %s without changing seats', async (tickets) => {
+    const { token } = await loginAsUser();
+    const event = await prisma.event.create({
+      data: {
+        eventCode: `INVALID-${randomUUID()}`.toUpperCase(),
+        name: 'Quantity Event',
+        venue: 'Hall',
+        category: 'Conference',
+        startsAt: new Date(Date.now() + 86_400_000),
+        ticketPrice: '10.00',
+        seatsAvailable: 5,
+      },
+    });
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ tickets });
+
+    expect(response.status).toBe(400);
+    await expect(
+      prisma.event.findUniqueOrThrow({ where: { id: event.id } }),
+    ).resolves.toMatchObject({ seatsAvailable: 5 });
+  });
+
+  it('rejects insufficient capacity without creating a booking', async () => {
+    const { token } = await loginAsUser();
+    const event = await prisma.event.create({
+      data: {
+        eventCode: `SOLD-${randomUUID()}`.toUpperCase(),
+        name: 'Sold Out Event',
+        venue: 'Hall',
+        category: 'Concert',
+        startsAt: new Date(Date.now() + 86_400_000),
+        ticketPrice: '10.00',
+        seatsAvailable: 1,
+      },
+    });
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ tickets: 2 });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('BOOKING_UNAVAILABLE');
+    await expect(
+      prisma.event.findUniqueOrThrow({ where: { id: event.id } }),
+    ).resolves.toMatchObject({ seatsAvailable: 1 });
+    await expect(
+      prisma.booking.count({ where: { eventId: event.id } }),
+    ).resolves.toBe(0);
+  });
+
+  it('rejects booking an event that has already started', async () => {
+    const { token } = await loginAsUser();
+    const event = await prisma.event.create({
+      data: {
+        eventCode: `PAST-BOOK-${randomUUID()}`.toUpperCase(),
+        name: 'Started Event',
+        venue: 'Hall',
+        category: 'Theatre',
+        startsAt: new Date(Date.now() - 1000),
+        ticketPrice: '10.00',
+        seatsAvailable: 5,
+      },
+    });
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ tickets: 1 });
+
+    expect(response.status).toBe(409);
+    await expect(
+      prisma.event.findUniqueOrThrow({ where: { id: event.id } }),
+    ).resolves.toMatchObject({ seatsAvailable: 5 });
+  });
 });

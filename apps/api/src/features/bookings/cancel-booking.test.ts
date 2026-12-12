@@ -91,4 +91,51 @@ describe('POST /api/bookings/:id/cancel', () => {
       prisma.event.findUniqueOrThrow({ where: { id: event.id } }),
     ).resolves.toMatchObject({ seatsAvailable: 8 });
   });
+
+  it('restores seats only once under concurrent cancellation requests', async () => {
+    const email = `race-cancel.${randomUUID()}@example.com`;
+    const password = 'correct-horse-battery-staple';
+    const owner = await request(app)
+      .post('/api/auth/register')
+      .send({ email, password });
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email, password });
+    const event = await prisma.event.create({
+      data: {
+        eventCode: `RACE-CANCEL-${randomUUID()}`.toUpperCase(),
+        name: 'Cancellation Race',
+        venue: 'Arena',
+        category: 'Sports',
+        startsAt: new Date(Date.now() + 86_400_000),
+        ticketPrice: '20.00',
+        seatsAvailable: 8,
+      },
+    });
+    const booking = await prisma.booking.create({
+      data: {
+        userId: owner.body.id,
+        eventId: event.id,
+        tickets: 2,
+        totalPrice: '40.00',
+      },
+    });
+
+    const responses = await Promise.all([
+      request(app)
+        .post(`/api/bookings/${booking.id}/cancel`)
+        .set('Authorization', `Bearer ${login.body.token}`),
+      request(app)
+        .post(`/api/bookings/${booking.id}/cancel`)
+        .set('Authorization', `Bearer ${login.body.token}`),
+    ]);
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
+    await expect(
+      prisma.event.findUniqueOrThrow({ where: { id: event.id } }),
+    ).resolves.toMatchObject({ seatsAvailable: 10 });
+    await expect(
+      prisma.booking.findUniqueOrThrow({ where: { id: booking.id } }),
+    ).resolves.toMatchObject({ status: 'CANCELLED' });
+  });
 });
