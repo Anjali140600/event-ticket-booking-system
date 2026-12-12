@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
@@ -26,6 +27,19 @@ describe('GET /api/events', () => {
         message: 'A valid bearer token is required.',
       },
     });
+  });
+
+  it('rejects a signed token without required identity claims', async () => {
+    const token = jwt.sign({}, process.env.JWT_SECRET as string, {
+      expiresIn: 3600,
+    });
+
+    const response = await request(app)
+      .get('/api/events')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('AUTHENTICATION_REQUIRED');
   });
 
   it('lists upcoming events soonest first and includes sold-out events', async () => {
