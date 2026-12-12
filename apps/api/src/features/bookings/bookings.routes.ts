@@ -6,6 +6,26 @@ import { prisma } from '../../infrastructure/database.js';
 
 export const bookingsRouter = Router();
 
+bookingsRouter.get('/me', async (_request, response) => {
+  const auth = response.locals.auth as JwtPayload;
+  const bookings = await prisma.booking.findMany({
+    where: { userId: auth.sub },
+    include: { event: true },
+    orderBy: { bookedAt: 'desc' },
+  });
+
+  response.status(200).json({
+    bookings: bookings.map(({ event, ...booking }) => ({
+      ...booking,
+      totalPrice: booking.totalPrice.toFixed(2),
+      event: {
+        ...event,
+        ticketPrice: event.ticketPrice.toFixed(2),
+      },
+    })),
+  });
+});
+
 bookingsRouter.post('/:id/cancel', async (request, response) => {
   const auth = response.locals.auth as JwtPayload;
   const userId = auth.sub as string;
