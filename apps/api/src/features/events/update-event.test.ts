@@ -21,7 +21,7 @@ const tokenFor = async (role: 'USER' | 'ADMIN') => {
 const createEvent = () =>
   prisma.event.create({
     data: {
-      eventCode: `UPDATE-${randomUUID()}`,
+      eventCode: `UPDATE-${randomUUID()}`.toUpperCase(),
       name: 'Original Event',
       venue: 'Original Hall',
       category: 'Conference',
@@ -70,5 +70,29 @@ describe('PUT /api/events/:id', () => {
       ticketPrice: '75.50',
       seatsAvailable: 20,
     });
+  });
+
+  it('rejects changing an event to an existing canonical code', async () => {
+    const event = await createEvent();
+    const existing = await createEvent();
+    const token = await tokenFor('ADMIN');
+
+    const response = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        eventCode: ` ${existing.eventCode.toLowerCase()} `,
+        name: 'Conflicting Event',
+        venue: 'Hall',
+        category: 'Conference',
+        startsAt: new Date(Date.now() + 172_800_000).toISOString(),
+        ticketPrice: '20.00',
+      });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('EVENT_CODE_ALREADY_EXISTS');
+    await expect(
+      prisma.event.findUniqueOrThrow({ where: { id: event.id } }),
+    ).resolves.toMatchObject({ eventCode: event.eventCode });
   });
 });

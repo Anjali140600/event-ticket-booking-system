@@ -61,4 +61,29 @@ describe('POST /api/events', () => {
       prisma.event.findUnique({ where: { id: response.body.id } }),
     ).resolves.not.toBeNull();
   });
+
+  it('rejects a canonical duplicate event code', async () => {
+    const token = await loginWithRole('ADMIN');
+    const existing = await prisma.event.create({
+      data: {
+        eventCode: `DUPLICATE-${randomUUID()}`.toUpperCase(),
+        name: 'Existing Event',
+        venue: 'Hall',
+        category: 'Conference',
+        startsAt: new Date(Date.now() + 86_400_000),
+        ticketPrice: '10.00',
+        seatsAvailable: 10,
+      },
+    });
+    const input = eventInput();
+    input.eventCode = `  ${existing.eventCode.toLowerCase()}  `;
+
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${token}`)
+      .send(input);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('EVENT_CODE_ALREADY_EXISTS');
+  });
 });
