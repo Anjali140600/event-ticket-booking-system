@@ -6,8 +6,14 @@ import { z } from 'zod';
 import { prisma } from '../../infrastructure/database.js';
 
 const registrationSchema = z.object({
-  email: z.string().transform((email) => email.trim().toLowerCase()),
-  password: z.string(),
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+  password: z.string().refine(
+    (password) => {
+      const bytes = Buffer.byteLength(password, 'utf8');
+      return bytes >= 8 && bytes <= 72;
+    },
+    { message: 'Password must contain between 8 and 72 bytes.' },
+  ),
 });
 
 export const authRouter = Router();
