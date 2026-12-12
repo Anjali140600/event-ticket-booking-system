@@ -59,4 +59,34 @@ describe('POST /api/auth/register', () => {
     });
     await expect(prisma.user.count({ where: { email } })).resolves.toBe(1);
   });
+
+  it('rejects an invalid email address', async () => {
+    const response = await request(app).post('/api/auth/register').send({
+      email: 'not-an-email',
+      password: 'correct-horse-battery-staple',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('rejects a password shorter than eight bytes', async () => {
+    const response = await request(app).post('/api/auth/register').send({
+      email: `${randomUUID()}@example.com`,
+      password: 'short',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('rejects a password longer than bcrypts 72-byte limit', async () => {
+    const response = await request(app).post('/api/auth/register').send({
+      email: `${randomUUID()}@example.com`,
+      password: 'é'.repeat(37),
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
 });
