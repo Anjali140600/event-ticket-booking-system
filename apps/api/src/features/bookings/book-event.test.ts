@@ -49,4 +49,41 @@ describe('POST /api/events/:id/book', () => {
       prisma.event.findUniqueOrThrow({ where: { id: event.id } }),
     ).resolves.toMatchObject({ seatsAvailable: 1 });
   });
+
+  it('allows only one concurrent booking to claim the final inventory', async () => {
+    const firstUser = await loginAsUser();
+    const secondUser = await loginAsUser();
+    const event = await prisma.event.create({
+      data: {
+        eventCode: `RACE-${randomUUID()}`,
+        name: 'High Demand Event',
+        venue: 'Arena',
+        category: 'Sports',
+        startsAt: new Date(Date.now() + 86_400_000),
+        ticketPrice: '30.00',
+        seatsAvailable: 2,
+      },
+    });
+
+    const responses = await Promise.all([
+      request(app)
+        .post(`/api/events/${event.id}/book`)
+        .set('Authorization', `Bearer ${firstUser.token}`)
+        .send({ tickets: 2 }),
+      request(app)
+        .post(`/api/events/${event.id}/book`)
+        .set('Authorization', `Bearer ${secondUser.token}`)
+        .send({ tickets: 2 }),
+    ]);
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+    const rejected = responses.find(({ status }) => status === 409)!;
+    expect(rejected.body.error.code).toBe('BOOKING_UNAVAILABLE');
+    await expect(
+      prisma.event.findUniqueOrThrow({ where: { id: event.id } }),
+    ).resolves.toMatchObject({ seatsAvailable: 0 });
+    await expect(
+      prisma.booking.count({ where: { eventId: event.id } }),
+    ).resolves.toBe(1);
+  });
 });
