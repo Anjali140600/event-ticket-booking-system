@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import { Prisma } from '@prisma/client';
 import { Router } from 'express';
+import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 
 import { prisma } from '../../infrastructure/database.js';
@@ -14,6 +15,11 @@ const registrationSchema = z.object({
     },
     { message: 'Password must contain between 8 and 72 bytes.' },
   ),
+});
+
+const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+  password: z.string(),
 });
 
 export const authRouter = Router();
@@ -51,4 +57,35 @@ authRouter.post('/register', async (request, response) => {
 
     throw error;
   }
+});
+
+authRouter.post('/login', async (request, response) => {
+  const input = loginSchema.parse(request.body);
+  const user = await prisma.user.findUnique({ where: { email: input.email } });
+
+  if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
+    response.status(401).json({
+      error: {
+        code: 'INVALID_CREDENTIALS',
+        message: 'Email or password is incorrect.',
+      },
+    });
+    return;
+  }
+
+  const jwtSecret = process.env.JWT_SECRET;
+  if (!jwtSecret) {
+    throw new Error('JWT_SECRET is required.');
+  }
+
+  const token = jwt.sign({ role: user.role }, jwtSecret, {
+    expiresIn: 3600,
+    subject: user.id,
+  });
+
+  response.status(200).json({
+    token,
+    tokenType: 'Bearer',
+    expiresIn: 3600,
+  });
 });
