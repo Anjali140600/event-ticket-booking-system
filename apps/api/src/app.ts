@@ -3,6 +3,7 @@ import express from 'express';
 import { errorHandler } from './errors/error-handler.js';
 import { requireAuth } from './features/auth/auth.middleware.js';
 import { authRouter } from './features/auth/auth.routes.js';
+import { eventsRouter } from './features/events/events.routes.js';
 
 export const app = express();
 
@@ -13,6 +14,6 @@ app.get('/api/health', (_request, response) => {
 });
 
 app.use('/api/auth', authRouter);
-app.use('/api/events', requireAuth);
+app.use('/api/events', requireAuth, eventsRouter);
 
 app.use(errorHandler);
