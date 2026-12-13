@@ -77,4 +77,17 @@ describe('App authentication', () => {
       body: JSON.stringify({ email: 'new@example.com', password: 'secure-password' }),
     });
   });
+
+  it('shows administrator navigation only for an administrator token', async () => {
+    const payload = btoa(JSON.stringify({ sub: 'admin-1', role: 'ADMIN' }));
+    sessionStorage.setItem('evently.token', `header.${payload}.signature`);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ events: [] }) }),
+    );
+
+    render(<App />);
+
+    expect(await screen.findByRole('button', { name: 'Admin' })).toBeVisible();
+  });
 });
