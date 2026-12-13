@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -157,6 +157,57 @@ describe('EventDashboard', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/bookings/booking-7/cancel', {
       method: 'POST',
       headers: { Authorization: 'Bearer customer-token' },
+    });
+  });
+
+  it('allows an administrator to create an event', async () => {
+    const user = userEvent.setup();
+    const createdEvent = {
+      id: 'event-admin-1',
+      eventCode: 'ADMIN-2035',
+      name: 'Architecture Forum',
+      venue: 'Innovation Hall',
+      category: 'Conference',
+      startsAt: '2035-08-15T09:00:00.000Z',
+      ticketPrice: '45.00',
+      seatsAvailable: 100,
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ events: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => createdEvent });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<EventDashboard token="admin-token" isAdmin />);
+
+    await user.click(screen.getByRole('button', { name: 'Admin' }));
+    expect(screen.getByRole('heading', { name: 'Event administration' })).toBeVisible();
+    await user.type(screen.getByLabelText('Event code'), 'ADMIN-2035');
+    await user.type(screen.getByLabelText('Event name'), 'Architecture Forum');
+    await user.type(screen.getByLabelText('Event venue'), 'Innovation Hall');
+    await user.type(screen.getByLabelText('Event category'), 'Conference');
+    fireEvent.change(screen.getByLabelText('Event start'), {
+      target: { value: '2035-08-15T09:00' },
+    });
+    await user.type(screen.getByLabelText('Ticket price'), '45');
+    await user.type(screen.getByLabelText('Initial seats'), '100');
+    await user.click(screen.getByRole('button', { name: 'Create event' }));
+
+    expect(await screen.findByRole('heading', { name: 'Architecture Forum' })).toBeVisible();
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/events', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer admin-token',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        eventCode: 'ADMIN-2035',
+        name: 'Architecture Forum',
+        venue: 'Innovation Hall',
+        category: 'Conference',
+        startsAt: new Date('2035-08-15T09:00').toISOString(),
+        ticketPrice: '45',
+        seatsAvailable: 100,
+      }),
     });
   });
 });
