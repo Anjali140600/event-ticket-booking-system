@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { app } from '../../app.js';
 import { prisma } from '../../infrastructure/database.js';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('POST /api/bookings/:id/cancel', () => {
   it('cancels once and restores the booked seats exactly once', async () => {
@@ -137,5 +141,51 @@ describe('POST /api/bookings/:id/cancel', () => {
     await expect(
       prisma.booking.findUniqueOrThrow({ where: { id: booking.id } }),
     ).resolves.toMatchObject({ status: 'CANCELLED' });
+  });
+
+  it('rejects cancellation exactly at the event start instant', async () => {
+    const startsAt = new Date('2035-06-10T09:00:00.000Z');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(startsAt);
+    const email = `boundary-cancel.${randomUUID()}@example.com`;
+    const password = 'correct-horse-battery-staple';
+    const owner = await request(app)
+      .post('/api/auth/register')
+      .send({ email, password });
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email, password });
+    const event = await prisma.event.create({
+      data: {
+        eventCode: `BOUNDARY-CANCEL-${randomUUID()}`.toUpperCase(),
+        name: 'Cancellation Boundary',
+        venue: 'Hall',
+        category: 'Theatre',
+        startsAt,
+        ticketPrice: '20.00',
+        seatsAvailable: 3,
+      },
+    });
+    const booking = await prisma.booking.create({
+      data: {
+        userId: owner.body.id,
+        eventId: event.id,
+        tickets: 2,
+        totalPrice: '40.00',
+      },
+    });
+
+    const response = await request(app)
+      .post(`/api/bookings/${booking.id}/cancel`)
+      .set('Authorization', `Bearer ${login.body.token}`);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('CANCELLATION_NOT_ALLOWED');
+    await expect(
+      prisma.booking.findUniqueOrThrow({ where: { id: booking.id } }),
+    ).resolves.toMatchObject({ status: 'CONFIRMED' });
+    await expect(
+      prisma.event.findUniqueOrThrow({ where: { id: event.id } }),
+    ).resolves.toMatchObject({ seatsAvailable: 3 });
   });
 });

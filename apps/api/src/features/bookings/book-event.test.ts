@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { app } from '../../app.js';
 import { prisma } from '../../infrastructure/database.js';
@@ -16,6 +16,10 @@ const loginAsUser = async () => {
     .send({ email, password });
   return { token: login.body.token as string, userId: registration.body.id as string };
 };
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('POST /api/events/:id/book', () => {
   it('creates a confirmed price snapshot and decrements available seats', async () => {
@@ -164,6 +168,34 @@ describe('POST /api/events/:id/book', () => {
         venue: 'Hall',
         category: 'Theatre',
         startsAt: new Date(Date.now() - 1000),
+        ticketPrice: '10.00',
+        seatsAvailable: 5,
+      },
+    });
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ tickets: 1 });
+
+    expect(response.status).toBe(409);
+    await expect(
+      prisma.event.findUniqueOrThrow({ where: { id: event.id } }),
+    ).resolves.toMatchObject({ seatsAvailable: 5 });
+  });
+
+  it('rejects booking exactly at the event start instant', async () => {
+    const startsAt = new Date('2035-06-10T09:00:00.000Z');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(startsAt);
+    const { token } = await loginAsUser();
+    const event = await prisma.event.create({
+      data: {
+        eventCode: `BOUNDARY-BOOK-${randomUUID()}`.toUpperCase(),
+        name: 'Boundary Event',
+        venue: 'Hall',
+        category: 'Conference',
+        startsAt,
         ticketPrice: '10.00',
         seatsAvailable: 5,
       },
