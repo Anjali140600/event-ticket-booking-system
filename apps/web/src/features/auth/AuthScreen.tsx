@@ -1,4 +1,42 @@
-export const AuthScreen = () => (
+import { useState, type FormEvent } from 'react';
+
+interface AuthScreenProps {
+  onAuthenticated: (token: string) => void;
+}
+
+export const AuthScreen = ({ onAuthenticated }: AuthScreenProps) => {
+  const [error, setError] = useState<string>();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError(undefined);
+    setIsSubmitting(true);
+    const form = new FormData(event.currentTarget);
+
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: form.get('email'),
+          password: form.get('password'),
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        setError(body.error?.message ?? 'Unable to log in.');
+        return;
+      }
+      onAuthenticated(body.token);
+    } catch {
+      setError('Unable to reach the server. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
   <main className="grid min-h-screen bg-slate-950 lg:grid-cols-2">
     <section className="hidden flex-col justify-between bg-gradient-to-br from-indigo-700 via-violet-700 to-fuchsia-700 p-12 text-white lg:flex">
       <div className="text-xl font-bold tracking-tight">Evently</div>
@@ -27,7 +65,7 @@ export const AuthScreen = () => (
         <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-950">Welcome back</h1>
         <p className="mt-2 text-slate-600">Log in to discover events and manage your bookings.</p>
 
-        <form className="mt-8 space-y-5">
+        <form className="mt-8 space-y-5" onSubmit={handleLogin}>
           <div>
             <label className="mb-2 block text-sm font-semibold text-slate-700" htmlFor="email">
               Email
@@ -54,11 +92,17 @@ export const AuthScreen = () => (
               required
             />
           </div>
+          {error ? (
+            <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700" role="alert">
+              {error}
+            </p>
+          ) : null}
           <button
             className="w-full rounded-xl bg-indigo-600 px-4 py-3 font-bold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-200"
             type="submit"
+            disabled={isSubmitting}
           >
-            Log in
+            {isSubmitting ? 'Logging in…' : 'Log in'}
           </button>
         </form>
 
@@ -71,4 +115,5 @@ export const AuthScreen = () => (
       </div>
     </section>
   </main>
-);
+  );
+};
