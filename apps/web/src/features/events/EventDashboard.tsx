@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 
-interface EventSummary {
+import { AdminPanel } from './AdminPanel.js';
+
+export interface EventSummary {
   id: string;
   eventCode: string;
   name: string;
@@ -13,6 +15,7 @@ interface EventSummary {
 
 interface EventDashboardProps {
   token: string;
+  isAdmin?: boolean;
 }
 
 interface BookingSummary {
@@ -28,8 +31,8 @@ const authorizationHeaders = (token: string) => ({
   Authorization: `Bearer ${token}`,
 });
 
-export const EventDashboard = ({ token }: EventDashboardProps) => {
-  const [view, setView] = useState<'events' | 'bookings'>('events');
+export const EventDashboard = ({ token, isAdmin = false }: EventDashboardProps) => {
+  const [view, setView] = useState<'events' | 'bookings' | 'admin'>('events');
   const [events, setEvents] = useState<EventSummary[]>([]);
   const [bookings, setBookings] = useState<BookingSummary[]>([]);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
@@ -187,6 +190,15 @@ export const EventDashboard = ({ token }: EventDashboardProps) => {
             >
               My bookings
             </button>
+            {isAdmin ? (
+              <button
+                className="rounded-lg px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100"
+                type="button"
+                onClick={() => setView('admin')}
+              >
+                Admin
+              </button>
+            ) : null}
           </nav>
         </div>
       </header>
@@ -303,7 +315,7 @@ export const EventDashboard = ({ token }: EventDashboardProps) => {
           })}
         </div>
           </>
-        ) : (
+        ) : view === 'bookings' ? (
           <>
             <p className="text-sm font-bold uppercase tracking-[0.2em] text-indigo-600">Your account</p>
             <h1 className="mt-2 text-4xl font-black tracking-tight text-slate-950">Your bookings</h1>
@@ -356,6 +368,8 @@ export const EventDashboard = ({ token }: EventDashboardProps) => {
               })}
             </div>
           </>
+        ) : (
+          <AdminPanel token={token} events={events} onEventsChange={setEvents} />
         )}
       </section>
     </main>

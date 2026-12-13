@@ -5,6 +5,17 @@ import { EventDashboard } from './features/events/EventDashboard.js';
 
 const tokenKey = 'evently.token';
 
+const hasAdminRole = (token: string) => {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return false;
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(payload.length / 4) * 4, '=');
+    return JSON.parse(atob(base64)).role === 'ADMIN';
+  } catch {
+    return false;
+  }
+};
+
 export const App = () => {
   const [token, setToken] = useState(() => sessionStorage.getItem(tokenKey));
 
@@ -14,7 +25,7 @@ export const App = () => {
   };
 
   if (token) {
-    return <EventDashboard token={token} />;
+    return <EventDashboard token={token} isAdmin={hasAdminRole(token)} />;
   }
 
   return <AuthScreen onAuthenticated={handleAuthenticated} />;
