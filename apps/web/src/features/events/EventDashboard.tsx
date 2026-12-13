@@ -106,7 +106,14 @@ export const EventDashboard = ({ token, isAdmin = false, onLogout }: EventDashbo
     for (const name of ['name', 'venue', 'category', 'dateFrom', 'dateTo', 'minPrice', 'maxPrice']) {
       const value = form.get(name)?.toString().trim();
       if (value) {
-        parameters.set(name, value);
+        if (name === 'dateTo') {
+          parameters.set(
+            name,
+            new Date(`${value}T23:59:59.999`).toISOString(),
+          );
+        } else {
+          parameters.set(name, value);
+        }
       }
     }
 
