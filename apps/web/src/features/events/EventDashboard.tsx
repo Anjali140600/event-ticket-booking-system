@@ -15,16 +15,28 @@ interface EventDashboardProps {
   token: string;
 }
 
+interface BookingSummary {
+  id: string;
+  tickets: number;
+  totalPrice: string;
+  status: 'CONFIRMED' | 'CANCELLED';
+  bookedAt: string;
+  event: EventSummary;
+}
+
 const authorizationHeaders = (token: string) => ({
   Authorization: `Bearer ${token}`,
 });
 
 export const EventDashboard = ({ token }: EventDashboardProps) => {
+  const [view, setView] = useState<'events' | 'bookings'>('events');
   const [events, setEvents] = useState<EventSummary[]>([]);
+  const [bookings, setBookings] = useState<BookingSummary[]>([]);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [bookingEventId, setBookingEventId] = useState<string>();
+  const [cancellingBookingId, setCancellingBookingId] = useState<string>();
 
   useEffect(() => {
     const loadEvents = async () => {
@@ -109,15 +121,78 @@ export const EventDashboard = ({ token }: EventDashboardProps) => {
     }
   };
 
+  const showBookings = async () => {
+    setView('bookings');
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      const response = await fetch('/api/bookings/me', {
+        headers: authorizationHeaders(token),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        setError(body.error?.message ?? 'Unable to load your bookings.');
+        return;
+      }
+      setBookings(Array.isArray(body.bookings) ? body.bookings : []);
+    } catch {
+      setError('Unable to reach the server. Please try again.');
+    }
+  };
+
+  const cancelBooking = async (booking: BookingSummary) => {
+    setError(undefined);
+    setNotice(undefined);
+    setCancellingBookingId(booking.id);
+    try {
+      const response = await fetch(`/api/bookings/${booking.id}/cancel`, {
+        method: 'POST',
+        headers: authorizationHeaders(token),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        setError(body.error?.message ?? 'Unable to cancel this booking.');
+        return;
+      }
+      setBookings((current) =>
+        current.map((item) =>
+          item.id === booking.id ? { ...item, status: 'CANCELLED' } : item,
+        ),
+      );
+      setNotice(`Booking for ${booking.event.name} cancelled.`);
+    } catch {
+      setError('Unable to reach the server. Please try again.');
+    } finally {
+      setCancellingBookingId(undefined);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white px-5 py-5 sm:px-8">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
           <span className="text-xl font-black text-indigo-700">Evently</span>
-          <span className="text-sm font-medium text-slate-500">Your next experience starts here</span>
+          <nav className="flex gap-2" aria-label="Primary navigation">
+            <button
+              className="rounded-lg px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100"
+              type="button"
+              onClick={() => setView('events')}
+            >
+              Events
+            </button>
+            <button
+              className="rounded-lg px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100"
+              type="button"
+              onClick={() => void showBookings()}
+            >
+              My bookings
+            </button>
+          </nav>
         </div>
       </header>
       <section className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+        {view === 'events' ? (
+          <>
         <p className="text-sm font-bold uppercase tracking-[0.2em] text-indigo-600">Discover</p>
         <h1 className="mt-2 text-4xl font-black tracking-tight text-slate-950">Upcoming events</h1>
 
@@ -227,6 +302,61 @@ export const EventDashboard = ({ token }: EventDashboardProps) => {
             );
           })}
         </div>
+          </>
+        ) : (
+          <>
+            <p className="text-sm font-bold uppercase tracking-[0.2em] text-indigo-600">Your account</p>
+            <h1 className="mt-2 text-4xl font-black tracking-tight text-slate-950">Your bookings</h1>
+            {notice ? (
+              <p className="mt-6 rounded-xl bg-emerald-50 px-4 py-3 font-medium text-emerald-800" role="status">
+                {notice}
+              </p>
+            ) : null}
+            {error ? (
+              <p className="mt-6 rounded-xl bg-rose-50 px-4 py-3 font-medium text-rose-700" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <div className="mt-8 grid gap-5 md:grid-cols-2">
+              {bookings.map((booking) => {
+                const canCancel =
+                  booking.status === 'CONFIRMED' && new Date(booking.event.startsAt).getTime() > Date.now();
+                return (
+                  <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" key={booking.id}>
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <h2 className="text-xl font-black text-slate-950">{booking.event.name}</h2>
+                        <p className="mt-1 text-sm font-medium text-slate-600">{booking.event.venue}</p>
+                      </div>
+                      <span className={`rounded-full px-3 py-1 text-xs font-bold ${booking.status === 'CONFIRMED' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+                        {booking.status === 'CONFIRMED' ? 'Confirmed' : 'Cancelled'}
+                      </span>
+                    </div>
+                    <div className="mt-5 flex justify-between text-sm font-semibold text-slate-700">
+                      <span>{booking.tickets} tickets</span>
+                      <span>₹{booking.totalPrice}</span>
+                    </div>
+                    <p className="mt-2 text-sm text-slate-500">
+                      {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(booking.event.startsAt))}
+                    </p>
+                    {canCancel ? (
+                      <button
+                        className="mt-5 rounded-xl border border-rose-200 px-4 py-2 font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                        type="button"
+                        disabled={cancellingBookingId === booking.id}
+                        onClick={() => void cancelBooking(booking)}
+                      >
+                        {cancellingBookingId === booking.id
+                          ? 'Cancelling…'
+                          : `Cancel ${booking.event.name} booking`}
+                      </button>
+                    ) : null}
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        )}
       </section>
     </main>
   );
