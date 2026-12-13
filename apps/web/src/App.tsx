@@ -24,8 +24,13 @@ export const App = () => {
     setToken(nextToken);
   };
 
+  const handleLogout = () => {
+    sessionStorage.removeItem(tokenKey);
+    setToken(null);
+  };
+
   if (token) {
-    return <EventDashboard token={token} isAdmin={hasAdminRole(token)} />;
+    return <EventDashboard token={token} isAdmin={hasAdminRole(token)} onLogout={handleLogout} />;
   }
 
   return <AuthScreen onAuthenticated={handleAuthenticated} />;

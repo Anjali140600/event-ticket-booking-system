@@ -16,6 +16,7 @@ export interface EventSummary {
 interface EventDashboardProps {
   token: string;
   isAdmin?: boolean;
+  onLogout?: () => void;
 }
 
 interface BookingSummary {
@@ -31,7 +32,7 @@ const authorizationHeaders = (token: string) => ({
   Authorization: `Bearer ${token}`,
 });
 
-export const EventDashboard = ({ token, isAdmin = false }: EventDashboardProps) => {
+export const EventDashboard = ({ token, isAdmin = false, onLogout }: EventDashboardProps) => {
   const [view, setView] = useState<'events' | 'bookings' | 'admin'>('events');
   const [events, setEvents] = useState<EventSummary[]>([]);
   const [bookings, setBookings] = useState<BookingSummary[]>([]);
@@ -197,6 +198,15 @@ export const EventDashboard = ({ token, isAdmin = false }: EventDashboardProps) 
                 onClick={() => setView('admin')}
               >
                 Admin
+              </button>
+            ) : null}
+            {onLogout ? (
+              <button
+                className="rounded-lg px-3 py-2 text-sm font-bold text-rose-700 hover:bg-rose-50"
+                type="button"
+                onClick={onLogout}
+              >
+                Log out
               </button>
             ) : null}
           </nav>
