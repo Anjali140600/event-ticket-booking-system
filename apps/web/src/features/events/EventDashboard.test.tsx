@@ -102,12 +102,21 @@ describe('EventDashboard', () => {
     await screen.findByRole('heading', { name: 'Upcoming events' });
     await user.type(screen.getByLabelText('Search by name'), 'Summer Music');
     await user.type(screen.getByLabelText('Category'), 'Concert');
+    fireEvent.change(screen.getByLabelText('Date to'), {
+      target: { value: '2035-07-20' },
+    });
     await user.click(screen.getByRole('button', { name: 'Search events' }));
 
     expect(await screen.findByRole('heading', { name: 'Summer Music Night' })).toBeVisible();
+    const inclusiveDateTo = new Date(2035, 6, 20, 23, 59, 59, 999).toISOString();
+    const expectedQuery = new URLSearchParams({
+      name: 'Summer Music',
+      category: 'Concert',
+      dateTo: inclusiveDateTo,
+    }).toString();
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      '/api/events/search?name=Summer+Music&category=Concert',
+      `/api/events/search?${expectedQuery}`,
       { headers: { Authorization: 'Bearer customer-token' } },
     );
   });
