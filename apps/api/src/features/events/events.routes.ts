@@ -24,6 +24,7 @@ const createEventSchema = z.object({
 
 const updateEventSchema = createEventSchema.omit({ seatsAvailable: true });
 const addSeatsSchema = z.object({ seats: z.number().int().positive() });
+const eventIdSchema = z.uuid();
 
 const searchEventsSchema = z
   .object({
@@ -119,8 +120,9 @@ eventsRouter.get('/', async (_request, response) => {
 
 eventsRouter.put('/:id', requireAdmin, async (request, response) => {
   const input = updateEventSchema.parse(request.body);
+  const eventId = eventIdSchema.parse(request.params.id);
   const event = await prisma.event.update({
-    where: { id: request.params.id as string },
+    where: { id: eventId },
     data: input,
   });
 
@@ -131,7 +133,7 @@ eventsRouter.put('/:id', requireAdmin, async (request, response) => {
 });
 
 eventsRouter.delete('/:id', requireAdmin, async (request, response) => {
-  const eventId = request.params.id as string;
+  const eventId = eventIdSchema.parse(request.params.id);
   const bookingCount = await prisma.booking.count({ where: { eventId } });
   if (bookingCount > 0) {
     throw new AppError(
@@ -147,8 +149,9 @@ eventsRouter.delete('/:id', requireAdmin, async (request, response) => {
 
 eventsRouter.post('/:id/add-seats', requireAdmin, async (request, response) => {
   const { seats } = addSeatsSchema.parse(request.body);
+  const eventId = eventIdSchema.parse(request.params.id);
   const event = await prisma.event.update({
-    where: { id: request.params.id as string },
+    where: { id: eventId },
     data: { seatsAvailable: { increment: seats } },
   });
 

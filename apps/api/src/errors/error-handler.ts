@@ -48,6 +48,19 @@ export const errorHandler: ErrorRequestHandler = (
     return;
   }
 
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2025'
+  ) {
+    response.status(404).json({
+      error: {
+        code: 'EVENT_NOT_FOUND',
+        message: 'Event not found.',
+      },
+    });
+    return;
+  }
+
   response.status(500).json({
     error: {
       code: 'INTERNAL_ERROR',
