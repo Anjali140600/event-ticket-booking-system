@@ -83,4 +83,14 @@ describe('DELETE /api/events/:id', () => {
     expect(response.status).toBe(404);
     expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
   });
+
+  it('rejects a malformed event identifier', async () => {
+    const token = await adminToken();
+    const response = await request(app)
+      .delete('/api/events/not-a-uuid')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
 });
