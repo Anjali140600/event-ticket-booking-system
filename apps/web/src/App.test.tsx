@@ -47,4 +47,34 @@ describe('App authentication', () => {
       }),
     });
   });
+
+  it('registers a regular account and starts its session', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: 'user-1', email: 'new@example.com', role: 'USER' }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ token: 'new-user-token', tokenType: 'Bearer', expiresIn: 3600 }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+    await user.type(screen.getByLabelText('Email'), 'new@example.com');
+    await user.type(screen.getByLabelText('Password'), 'secure-password');
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(await screen.findByRole('heading', { name: 'Upcoming events' })).toBeVisible();
+    expect(sessionStorage.getItem('evently.token')).toBe('new-user-token');
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'new@example.com', password: 'secure-password' }),
+    });
+  });
 });
