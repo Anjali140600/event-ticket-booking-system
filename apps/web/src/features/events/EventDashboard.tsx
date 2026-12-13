@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 interface EventSummary {
   id: string;
@@ -81,6 +81,34 @@ export const EventDashboard = ({ token }: EventDashboardProps) => {
     }
   };
 
+  const searchEvents = async (submitEvent: FormEvent<HTMLFormElement>) => {
+    submitEvent.preventDefault();
+    setError(undefined);
+    setNotice(undefined);
+    const form = new FormData(submitEvent.currentTarget);
+    const parameters = new URLSearchParams();
+    for (const name of ['name', 'venue', 'category', 'dateFrom', 'dateTo', 'minPrice', 'maxPrice']) {
+      const value = form.get(name)?.toString().trim();
+      if (value) {
+        parameters.set(name, value);
+      }
+    }
+
+    try {
+      const response = await fetch(`/api/events/search?${parameters.toString()}`, {
+        headers: authorizationHeaders(token),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        setError(body.error?.message ?? 'Unable to search events.');
+        return;
+      }
+      setEvents(Array.isArray(body.events) ? body.events : []);
+    } catch {
+      setError('Unable to reach the server. Please try again.');
+    }
+  };
+
   return (
     <main className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white px-5 py-5 sm:px-8">
@@ -92,6 +120,40 @@ export const EventDashboard = ({ token }: EventDashboardProps) => {
       <section className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
         <p className="text-sm font-bold uppercase tracking-[0.2em] text-indigo-600">Discover</p>
         <h1 className="mt-2 text-4xl font-black tracking-tight text-slate-950">Upcoming events</h1>
+
+        <form className="mt-8 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 md:grid-cols-2 xl:grid-cols-4" onSubmit={searchEvents}>
+          <label className="text-sm font-semibold text-slate-700">
+            Search by name
+            <input className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" name="name" />
+          </label>
+          <label className="text-sm font-semibold text-slate-700">
+            Venue
+            <input className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" name="venue" />
+          </label>
+          <label className="text-sm font-semibold text-slate-700">
+            Category
+            <input className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" name="category" />
+          </label>
+          <label className="text-sm font-semibold text-slate-700">
+            Date from
+            <input className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" name="dateFrom" type="date" />
+          </label>
+          <label className="text-sm font-semibold text-slate-700">
+            Date to
+            <input className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" name="dateTo" type="date" />
+          </label>
+          <label className="text-sm font-semibold text-slate-700">
+            Minimum price
+            <input className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" min="0" name="minPrice" step="0.01" type="number" />
+          </label>
+          <label className="text-sm font-semibold text-slate-700">
+            Maximum price
+            <input className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" min="0" name="maxPrice" step="0.01" type="number" />
+          </label>
+          <button className="self-end rounded-xl bg-slate-950 px-4 py-2.5 font-bold text-white" type="submit">
+            Search events
+          </button>
+        </form>
 
         {notice ? (
           <p className="mt-6 rounded-xl bg-emerald-50 px-4 py-3 font-medium text-emerald-800" role="status">
