@@ -70,4 +70,45 @@ describe('EventDashboard', () => {
       body: JSON.stringify({ tickets: 2 }),
     });
   });
+
+  it('searches events using the populated filters', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ events: [] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          events: [
+            {
+              id: 'event-3',
+              eventCode: 'MUSIC-35',
+              name: 'Summer Music Night',
+              venue: 'Open Arena',
+              category: 'Concert',
+              startsAt: '2035-07-20T18:00:00.000Z',
+              ticketPrice: '30.00',
+              seatsAvailable: 12,
+            },
+          ],
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<EventDashboard token="customer-token" />);
+
+    await screen.findByRole('heading', { name: 'Upcoming events' });
+    await user.type(screen.getByLabelText('Search by name'), 'Summer Music');
+    await user.type(screen.getByLabelText('Category'), 'Concert');
+    await user.click(screen.getByRole('button', { name: 'Search events' }));
+
+    expect(await screen.findByRole('heading', { name: 'Summer Music Night' })).toBeVisible();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/events/search?name=Summer+Music&category=Concert',
+      { headers: { Authorization: 'Bearer customer-token' } },
+    );
+  });
 });
