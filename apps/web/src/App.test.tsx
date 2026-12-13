@@ -90,4 +90,19 @@ describe('App authentication', () => {
 
     expect(await screen.findByRole('button', { name: 'Admin' })).toBeVisible();
   });
+
+  it('clears the session when the user logs out', async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem('evently.token', 'active-token');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ events: [] }) }),
+    );
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
+
+    expect(sessionStorage.getItem('evently.token')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  });
 });
