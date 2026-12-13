@@ -73,4 +73,14 @@ describe('DELETE /api/events/:id', () => {
       prisma.event.findUnique({ where: { id: event.id } }),
     ).resolves.not.toBeNull();
   });
+
+  it('returns not found when deleting an unknown event', async () => {
+    const token = await adminToken();
+    const response = await request(app)
+      .delete(`/api/events/${randomUUID()}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
+  });
 });

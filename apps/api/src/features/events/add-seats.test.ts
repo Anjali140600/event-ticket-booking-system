@@ -64,4 +64,15 @@ describe('POST /api/events/:id/add-seats', () => {
       prisma.event.findUniqueOrThrow({ where: { id: event.id } }),
     ).resolves.toMatchObject({ seatsAvailable: 10 });
   });
+
+  it('returns not found when adding seats to an unknown event', async () => {
+    const token = await adminToken();
+    const response = await request(app)
+      .post(`/api/events/${randomUUID()}/add-seats`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ seats: 5 });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
+  });
 });

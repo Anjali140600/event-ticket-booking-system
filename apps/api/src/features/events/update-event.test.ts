@@ -95,4 +95,22 @@ describe('PUT /api/events/:id', () => {
       prisma.event.findUniqueOrThrow({ where: { id: event.id } }),
     ).resolves.toMatchObject({ eventCode: event.eventCode });
   });
+
+  it('returns not found when updating an unknown event', async () => {
+    const token = await tokenFor('ADMIN');
+    const response = await request(app)
+      .put(`/api/events/${randomUUID()}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        eventCode: `UNKNOWN-${randomUUID()}`,
+        name: 'Unknown Event',
+        venue: 'Hall',
+        category: 'Conference',
+        startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+        ticketPrice: '20.00',
+      });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
+  });
 });
