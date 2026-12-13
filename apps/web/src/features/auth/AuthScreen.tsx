@@ -5,23 +5,39 @@ interface AuthScreenProps {
 }
 
 export const AuthScreen = ({ onAuthenticated }: AuthScreenProps) => {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
   const [error, setError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(undefined);
     setIsSubmitting(true);
     const form = new FormData(event.currentTarget);
 
     try {
+      const credentials = {
+        email: form.get('email'),
+        password: form.get('password'),
+      };
+
+      if (mode === 'register') {
+        const registrationResponse = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(credentials),
+        });
+        const registrationBody = await registrationResponse.json();
+        if (!registrationResponse.ok) {
+          setError(registrationBody.error?.message ?? 'Unable to create your account.');
+          return;
+        }
+      }
+
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: form.get('email'),
-          password: form.get('password'),
-        }),
+        body: JSON.stringify(credentials),
       });
       const body = await response.json();
       if (!response.ok) {
@@ -62,10 +78,16 @@ export const AuthScreen = ({ onAuthenticated }: AuthScreenProps) => {
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-indigo-600">
           Member access
         </p>
-        <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-950">Welcome back</h1>
-        <p className="mt-2 text-slate-600">Log in to discover events and manage your bookings.</p>
+        <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-950">
+          {mode === 'login' ? 'Welcome back' : 'Create your account'}
+        </h1>
+        <p className="mt-2 text-slate-600">
+          {mode === 'login'
+            ? 'Log in to discover events and manage your bookings.'
+            : 'Register as a customer to start booking events.'}
+        </p>
 
-        <form className="mt-8 space-y-5" onSubmit={handleLogin}>
+        <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
           <div>
             <label className="mb-2 block text-sm font-semibold text-slate-700" htmlFor="email">
               Email
@@ -88,7 +110,7 @@ export const AuthScreen = ({ onAuthenticated }: AuthScreenProps) => {
               id="password"
               name="password"
               type="password"
-              autoComplete="current-password"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               required
             />
           </div>
@@ -102,14 +124,27 @@ export const AuthScreen = ({ onAuthenticated }: AuthScreenProps) => {
             type="submit"
             disabled={isSubmitting}
           >
-            {isSubmitting ? 'Logging in…' : 'Log in'}
+            {isSubmitting
+              ? mode === 'login'
+                ? 'Logging in…'
+                : 'Creating account…'
+              : mode === 'login'
+                ? 'Log in'
+                : 'Create account'}
           </button>
         </form>
 
         <div className="mt-6 flex items-center justify-center gap-2 text-sm text-slate-600">
-          <span>New to Evently?</span>
-          <button className="font-bold text-indigo-700 hover:text-indigo-900" type="button">
-            Create account
+          <span>{mode === 'login' ? 'New to Evently?' : 'Already have an account?'}</span>
+          <button
+            className="font-bold text-indigo-700 hover:text-indigo-900"
+            type="button"
+            onClick={() => {
+              setError(undefined);
+              setMode(mode === 'login' ? 'register' : 'login');
+            }}
+          >
+            {mode === 'login' ? 'Create account' : 'Log in'}
           </button>
         </div>
       </div>
