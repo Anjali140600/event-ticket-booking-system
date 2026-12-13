@@ -111,4 +111,52 @@ describe('EventDashboard', () => {
       { headers: { Authorization: 'Bearer customer-token' } },
     );
   });
+
+  it('shows the current users bookings and cancels an eligible booking', async () => {
+    const user = userEvent.setup();
+    const booking = {
+      id: 'booking-7',
+      eventId: 'event-7',
+      tickets: 2,
+      totalPrice: '50.00',
+      status: 'CONFIRMED',
+      bookedAt: '2034-12-01T10:00:00.000Z',
+      event: {
+        id: 'event-7',
+        eventCode: 'CONF-2035',
+        name: 'TypeScript Summit',
+        venue: 'City Hall',
+        category: 'Conference',
+        startsAt: '2035-06-10T09:00:00.000Z',
+        ticketPrice: '25.00',
+        seatsAvailable: 4,
+      },
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ events: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ bookings: [booking] }) })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ...booking, status: 'CANCELLED' }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<EventDashboard token="customer-token" />);
+
+    await user.click(screen.getByRole('button', { name: 'My bookings' }));
+    expect(await screen.findByRole('heading', { name: 'Your bookings' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'TypeScript Summit' })).toBeVisible();
+    expect(screen.getByText('2 tickets')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel TypeScript Summit booking' }));
+
+    expect(await screen.findByText('Cancelled')).toBeVisible();
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/bookings/me', {
+      headers: { Authorization: 'Bearer customer-token' },
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/bookings/booking-7/cancel', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer customer-token' },
+    });
+  });
 });
