@@ -14,7 +14,7 @@ export const App = () => {
   };
 
   if (token) {
-    return <EventDashboard />;
+    return <EventDashboard token={token} />;
   }
 
   return <AuthScreen onAuthenticated={handleAuthenticated} />;
