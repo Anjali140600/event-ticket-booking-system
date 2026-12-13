@@ -8,9 +8,9 @@ Command: `npm test`
 
 | Workspace | Test files | Tests | Result |
 | --- | ---: | ---: | --- |
-| Express API | 13 | 37 | Passed |
+| Express API | 13 | 43 | Passed |
 | React SPA | 3 | 12 | Passed |
-| Total | 16 | 49 | Passed |
+| Total | 16 | 55 | Passed |
 
 The API suite uses PostgreSQL rather than an in-memory substitute. It includes real concurrent requests competing for final ticket inventory and concurrent cancellation attempts restoring inventory only once.
 
@@ -31,4 +31,6 @@ The API suite uses PostgreSQL rather than an in-memory substitute. It includes r
 - Whole-number booking quantities, insufficient inventory, past-event rejection, and price snapshots
 - Atomic overbooking prevention under concurrent requests
 - Cancellation before event start, double-cancel rejection, and concurrent seat restoration
+- Exact event-start rejection for both booking and cancellation using a controlled clock
+- Stable validation/not-found responses for malformed or missing event mutations
 - Customer authentication, event discovery/search/booking, booking history/cancellation, logout, and administrator event lifecycle UI
